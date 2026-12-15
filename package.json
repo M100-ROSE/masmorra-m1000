@@ -1,0 +1,18 @@
+{
+  "name": "masmorra-m1000",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Masmorra do M-1000: roguelike completo em Canvas + TypeScript — mapa procedural, IA de inimigos, chefão, XP, itens e recorde local.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2",
+    "vitest": "^3.2.4"
+  }
+}
