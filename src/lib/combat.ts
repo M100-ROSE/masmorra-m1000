@@ -1,7 +1,11 @@
 import type { Aleatorio } from './rng'
 import type { Ponto } from './dungeon'
+import {
+  ANDAR_MINIMO_ARQUEIRO,
+  PROPORCAO_ARQUEIRO,
+} from './archer'
 
-export type TipoInimigo = 'slime' | 'goblin' | 'esqueleto' | 'orc' | 'chefao'
+export type TipoInimigo = 'slime' | 'goblin' | 'esqueleto' | 'orc' | 'arqueiro' | 'chefao'
 
 export interface Inimigo extends Ponto {
   id: number
@@ -16,6 +20,8 @@ export interface Inimigo extends Ponto {
   ouro: number
   /** Alcance (Manhattan) a partir do qual o inimigo persegue o jogador */
   alcance: number
+  /** Turnos restantes de recarga do tiro (arqueiro); 0 nos demais tipos */
+  recargaTiro: number
 }
 
 export interface ResultadoDano {
@@ -38,14 +44,21 @@ const BASES: Record<TipoInimigo, BaseInimigo> = {
   goblin: { nome: 'Goblin', emoji: '👺', hp: 14, ataque: 4, defesa: 1, xp: 18, alcance: 8 },
   esqueleto: { nome: 'Esqueleto', emoji: '💀', hp: 18, ataque: 5, defesa: 1, xp: 24, alcance: 8 },
   orc: { nome: 'Orc', emoji: '👹', hp: 26, ataque: 7, defesa: 2, xp: 34, alcance: 9 },
+  // Frágil (menos HP que qualquer corpo-a-corpo): o perigo é a flecha a distância.
+  arqueiro: { nome: 'Arqueiro', emoji: '🏹', hp: 8, ataque: 6, defesa: 0, xp: 28, alcance: 8 },
   chefao: { nome: 'Rei Slime 👑', emoji: '👑', hp: 95, ataque: 10, defesa: 3, xp: 200, alcance: 12 },
 }
 
-export const TIPOS_COMUNS: readonly TipoInimigo[] = ['slime', 'goblin', 'esqueleto', 'orc']
+export const TIPOS_COMUNS: readonly TipoInimigo[] = ['slime', 'goblin', 'esqueleto', 'orc', 'arqueiro']
 
-/** Sorteia um tipo comum pesando conforme o andar (orcs surgem mais tarde). */
+/**
+ * Sorteia um tipo comum pesando conforme o andar (orcs surgem mais tarde).
+ * Arqueiros só aparecem do 2º andar em diante, ocupando PROPORCAO_ARQUEIRO
+ * dos sorteios (convém manter um único rng.next() para preservar a cadência).
+ */
 export function tipoAleatorio(piso: number, rng: Aleatorio): TipoInimigo {
   const sorteio = rng.next()
+  if (piso >= ANDAR_MINIMO_ARQUEIRO && sorteio < PROPORCAO_ARQUEIRO) return 'arqueiro'
   if (piso >= 3 && sorteio < 0.18 + piso * 0.02) return 'orc'
   if (piso >= 2 && sorteio < 0.45) return 'esqueleto'
   if (sorteio < 0.72) return 'goblin'
@@ -82,6 +95,7 @@ export function criarInimigo(
     xp: base.xp + (andar - 1) * 4,
     ouro,
     alcance: base.alcance,
+    recargaTiro: 0,
     x: posicao.x,
     y: posicao.y,
   }
@@ -108,4 +122,17 @@ export function curar(alvo: { hp: number; hpMax: number }, quantidade: number): 
   const curado = Math.min(quantidade, Math.max(0, alvo.hpMax - alvo.hp))
   alvo.hp += curado
   return curado
+}
+
+/** Chance de um inimigo derrotado derrubar uma poção no chão. */
+export const CHANCE_DROP_POCAO = 0.25
+/** HP curados por uma poção (nunca além do máximo — ver `curar`). */
+export const CURA_POCAO = 40
+
+/**
+ * Sorteia se o inimigo derrotado derruba poção. Aceita qualquer fonte com
+ * `chance` (o Aleatorio do jogo ou um dublê determinístico em testes).
+ */
+export function deveDroparPocao(rng: Pick<Aleatorio, 'chance'>): boolean {
+  return rng.chance(CHANCE_DROP_POCAO)
 }

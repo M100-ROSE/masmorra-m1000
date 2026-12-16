@@ -56,6 +56,7 @@ interface Instantaneo {
   ouro: number
   nivel: number
   pocoes: number
+  projeteis: number
   inimigos: Map<number, { x: number; y: number }>
 }
 
@@ -86,6 +87,7 @@ const hud = {
   inimigos: elemento('stat-inimigos'),
   pocoes: elemento('pocoes'),
   btnPocao: elemento<HTMLButtonElement>('btn-pocao'),
+  dpadPocao: elemento<HTMLButtonElement>('dpad-pocao'),
   btnDescer: elemento<HTMLButtonElement>('btn-descer'),
   btnPausa: elemento<HTMLButtonElement>('btn-pausa'),
   btnSom: elemento<HTMLButtonElement>('btn-som'),
@@ -192,6 +194,7 @@ function fotografar(): Instantaneo | null {
     ouro: estado.jogador.ouro,
     nivel: estado.jogador.nivel,
     pocoes: estado.jogador.pocoes,
+    projeteis: estado.projeteis.length,
     inimigos: new Map(estado.inimigos.map((i) => [i.id, { x: i.x, y: i.y }])),
   }
 }
@@ -222,6 +225,8 @@ function efeitosApos(antes: Instantaneo | null): void {
   } else if (jogador.hp > antes.hp) {
     explodir(jogador.x, jogador.y, '#4ade80', 12, '+HP')
     tocar([520, 780], 0.12, 0.08)
+  } else if (estado.projeteis.length > antes.projeteis) {
+    tocar([880, 660], 0.09, 0.06)
   } else if (matou) {
     tocar([200, 140], 0.1, 0.07)
   } else if (jogador.ouro > antes.ouro || jogador.pocoes > antes.pocoes) {
@@ -328,6 +333,22 @@ function desenhar(dt: number): void {
     }
   }
 
+  for (const projetil of atual.projeteis) {
+    const visivel =
+      Math.abs(projetil.x - atual.jogador.x) + Math.abs(projetil.y - atual.jogador.y) <= 7
+    if (!visivel) continue
+    const p = paraTela(projetil.x, projetil.y)
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.rotate(Math.atan2(projetil.dy, projetil.dx))
+    ctx.fillStyle = 'rgba(251,146,60,0.85)'
+    ctx.font = 'bold 16px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('➤', 0, 0)
+    ctx.restore()
+  }
+
   const pj = paraTela(atual.jogador.x, atual.jogador.y)
   ctx.fillStyle = 'rgba(245,185,66,0.18)'
   ctx.beginPath()
@@ -399,7 +420,8 @@ function desenharMinimapa(atual: EstadoJogo): void {
     const visivel =
       Math.abs(inimigo.x - atual.jogador.x) + Math.abs(inimigo.y - atual.jogador.y) <= 7
     if (!visivel) continue
-    ctxMinimap.fillStyle = inimigo.tipo === 'chefao' ? '#facc15' : '#e5484d'
+    ctxMinimap.fillStyle =
+      inimigo.tipo === 'chefao' ? '#facc15' : inimigo.tipo === 'arqueiro' ? '#fb923c' : '#e5484d'
     ctxMinimap.fillRect(inimigo.x * escalaX, inimigo.y * escalaY, escalaX + 1, escalaY + 1)
   }
   ctxMinimap.fillStyle = '#ffffff'
@@ -424,6 +446,9 @@ function atualizarHUD(): void {
   hud.turno.textContent = String(atual.turno)
   hud.inimigos.textContent = String(atual.inimigos.length)
   hud.pocoes.textContent = String(jogador.pocoes)
+  hud.dpadPocao.textContent = jogador.pocoes > 0 ? `🧪×${jogador.pocoes}` : '🧪'
+  hud.dpadPocao.disabled =
+    !jogando || pausado || atual.morreu || atual.venceu || jogador.pocoes <= 0 || jogador.hp >= jogador.hpMax
 
   const jogavel = jogando && !pausado && !atual.morreu && !atual.venceu
   hud.btnPocao.disabled = !jogavel || jogador.pocoes <= 0 || jogador.hp >= jogador.hpMax

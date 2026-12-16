@@ -2,7 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { Aleatorio } from './rng'
 import { ANDAR_FINAL, ehChao, gerarMasmorra } from './dungeon'
 import { proximoPasso, distanciaManhattan } from './pathfinding'
-import { calcularDano, criarInimigo, xpNecessario } from './combat'
+import {
+  calcularDano,
+  CHANCE_DROP_POCAO,
+  criarInimigo,
+  CURA_POCAO,
+  deveDroparPocao,
+  tipoAleatorio,
+  xpNecessario,
+} from './combat'
+import {
+  COOLDOWN_TIRO_ARQUEIRO,
+  DANO_PROJETIL_ARQUEIRO,
+  DISTANCIA_MINIMA_ARQUEIRO,
+  PROPORCAO_ARQUEIRO,
+  decidirArqueiro,
+  direcaoDoTiro,
+} from './archer'
 import {
   descerAndar,
   estaNaEscada,
@@ -104,6 +120,168 @@ describe('combate', () => {
     expect(chefao.hpMax).toBeGreaterThan(slime.hpMax * 4)
     expect(chefao.xp).toBeGreaterThan(slime.xp)
     expect(xpNecessario(5)).toBeGreaterThan(xpNecessario(1))
+  })
+})
+
+describe('arqueiro (lógica pura)', () => {
+  const jogador = { x: 0, y: 0 }
+
+  it('mantém distância, recua perto e só atira alinhado, com linha livre e sem recarga', () => {
+    // Alinhado a 4 tiles, sem recarga e com linha livre: atira na direção do jogador.
+    const tiro = decidirArqueiro({ x: 4, y: 0 }, jogador, 0, true)
+    expect(tiro.acao).toBe('atirar')
+    expect(tiro.podeAtirar).toBe(true)
+    expect(tiro.direcaoTiro).toEqual({ x: -1, y: 0 })
+
+    // Em recarga ou sem linha livre: não atira e mantém a distância preferida.
+    expect(decidirArqueiro({ x: 4, y: 0 }, jogador, COOLDOWN_TIRO_ARQUEIRO, true)).toMatchObject({
+      acao: 'manter',
+      podeAtirar: false,
+    })
+    expect(decidirArqueiro({ x: 4, y: 0 }, jogador, 0, false)).toMatchObject({
+      acao: 'manter',
+      podeAtirar: false,
+    })
+
+    // Perto demais (inclusive adjacente): recua em vez de atirar.
+    expect(decidirArqueiro({ x: DISTANCIA_MINIMA_ARQUEIRO - 1, y: 0 }, jogador, 0, true)).toMatchObject({
+      acao: 'recuar',
+      podeAtirar: false,
+    })
+    expect(decidirArqueiro({ x: 1, y: 0 }, jogador, 0, true).acao).toBe('recuar')
+
+    // Longe demais para o tiro ou fora do alinhamento: aproxima-se.
+    expect(decidirArqueiro({ x: 7, y: 0 }, jogador, 0, true)).toMatchObject({
+      acao: 'aproximar',
+      podeAtirar: false,
+    })
+    expect(decidirArqueiro({ x: 4, y: 2 }, jogador, 0, true).acao).toBe('aproximar')
+    expect(direcaoDoTiro({ x: 3, y: 5 }, { x: 3, y: 1 })).toEqual({ x: 0, y: -1 })
+    expect(direcaoDoTiro({ x: 3, y: 5 }, { x: 4, y: 1 })).toBeNull()
+  })
+
+  it('surge só do 2º andar em diante e é mais frágil que os corpo-a-corpo', () => {
+    const rngComSorteio = (valor: number) => ({ next: () => valor }) as unknown as Aleatorio
+    expect(tipoAleatorio(1, rngComSorteio(0.05))).not.toBe('arqueiro')
+    expect(tipoAleatorio(2, rngComSorteio(PROPORCAO_ARQUEIRO - 0.01))).toBe('arqueiro')
+    expect(tipoAleatorio(2, rngComSorteio(0.99))).not.toBe('arqueiro')
+
+    const arqueiro = criarInimigo('arqueiro', 1, { x: 0, y: 0 }, new Aleatorio(1), 1)
+    const slime = criarInimigo('slime', 1, { x: 0, y: 0 }, new Aleatorio(1), 2)
+    const goblin = criarInimigo('goblin', 1, { x: 0, y: 0 }, new Aleatorio(1), 3)
+    expect(arqueiro.hpMax).toBeLessThan(slime.hpMax)
+    expect(arqueiro.hpMax).toBeLessThan(goblin.hpMax)
+    expect(arqueiro.emoji).toBe('🏹')
+  })
+
+  it('na engine: atira por cooldown, a flecha viaja e acerta; perto demais, ele recua', () => {
+    const estado = novoJogo(123)
+    const j = estado.jogador
+    for (let x = j.x; x <= j.x + 4; x += 1) estado.masmorra.tiles[j.y]![x] = 'chao'
+    const arqueiro = criarInimigo('arqueiro', 2, { x: j.x + 4, y: j.y }, new Aleatorio(5), 900)
+    estado.inimigos = [arqueiro]
+    estado.projeteis = []
+    const hpAntes = j.hp
+
+    turnoInimigos(estado)
+    expect(estado.projeteis).toHaveLength(1)
+    expect(estado.projeteis[0]).toMatchObject({ dx: -1, dy: 0, dano: DANO_PROJETIL_ARQUEIRO })
+    expect(arqueiro.recargaTiro).toBe(COOLDOWN_TIRO_ARQUEIRO)
+    expect(arqueiro).toMatchObject({ x: j.x + 4, y: j.y })
+
+    // Turno seguinte: a flecha avança 2 tiles e o arqueiro não atira de novo (recarga).
+    turnoInimigos(estado)
+    expect(estado.projeteis).toHaveLength(1)
+    expect(estado.projeteis[0]).toMatchObject({ x: j.x + 2, y: j.y })
+
+    // Turno seguinte: a flecha alcança o jogador e aplica dano.
+    turnoInimigos(estado)
+    expect(estado.projeteis).toHaveLength(0)
+    expect(j.hp).toBeLessThan(hpAntes)
+
+    // Adjacente/perto demais: recua para manter distância (sem ataque corpo-a-corpo).
+    arqueiro.x = j.x + 2
+    arqueiro.y = j.y
+    turnoInimigos(estado)
+    expect(Math.abs(arqueiro.x - j.x) + Math.abs(arqueiro.y - j.y)).toBeGreaterThanOrEqual(
+      DISTANCIA_MINIMA_ARQUEIRO,
+    )
+  })
+})
+
+describe('poção de cura: drop e uso', () => {
+  it('drop é determinístico com RNG injetado e usa a chance de 25%', () => {
+    expect(CHANCE_DROP_POCAO).toBe(0.25)
+    let probabilidadeVista = -1
+    const rngComSorteio = (valor: number) => ({
+      chance: (p: number) => {
+        probabilidadeVista = p
+        return valor < p
+      },
+    })
+    expect(deveDroparPocao(rngComSorteio(0.1))).toBe(true)
+    expect(deveDroparPocao(rngComSorteio(0.24))).toBe(true)
+    expect(deveDroparPocao(rngComSorteio(0.25))).toBe(false)
+    expect(deveDroparPocao(rngComSorteio(0.9))).toBe(false)
+    expect(probabilidadeVista).toBe(CHANCE_DROP_POCAO)
+  })
+
+  it('inimigo derruba a poção no chão e pisar nela vai para o inventário', () => {
+    const estado = novoJogo(77)
+    const slime = estado.inimigos[0]!
+    slime.x = estado.jogador.x + 1
+    slime.y = estado.jogador.y
+    slime.hp = 1
+    estado.masmorra.tiles[slime.y]![slime.x] = 'chao'
+    estado.inimigos = [slime]
+    estado.itens = []
+    estado.rng = {
+      chance: () => true,
+      next: () => 0.5,
+      int: (minimo: number) => minimo,
+      escolher: (itens: readonly string[]) => itens[0]!,
+    } as unknown as Aleatorio
+    const pocoesAntes = estado.jogador.pocoes
+
+    expect(moverJogador(estado, 1, 0)).toBe(true) // mata o slime
+    expect(estado.jogador.pocoes).toBe(pocoesAntes) // drop ainda está no chão
+    expect(estado.itens).toEqual([{ x: slime.x, y: slime.y, tipo: 'pocao', valor: 0 }])
+
+    expect(moverJogador(estado, 1, 0)).toBe(true) // pisa na poção
+    expect(estado.jogador.pocoes).toBe(pocoesAntes + 1)
+    expect(estado.itens).toHaveLength(0)
+  })
+
+  it('usar poção cura 40 HP até o teto e não consome quando vazia ou cheia', () => {
+    const estado = novoJogo(64)
+    estado.inimigos = []
+    estado.projeteis = []
+    estado.jogador.hpMax = 100
+    expect(CURA_POCAO).toBe(40)
+
+    estado.jogador.hp = 10
+    estado.jogador.pocoes = 1
+    expect(usarPocao(estado)).toBe(true)
+    expect(estado.jogador.hp).toBe(10 + CURA_POCAO)
+    expect(estado.jogador.pocoes).toBe(0)
+
+    // Vazia: nada acontece (nem consome turno).
+    const turno = estado.turno
+    expect(usarPocao(estado)).toBe(false)
+    expect(estado.jogador.hp).toBe(10 + CURA_POCAO)
+    expect(estado.turno).toBe(turno)
+
+    // Perto do teto: cura só até o máximo e consome a poção.
+    estado.jogador.hp = 95
+    estado.jogador.pocoes = 1
+    expect(usarPocao(estado)).toBe(true)
+    expect(estado.jogador.hp).toBe(estado.jogador.hpMax)
+    expect(estado.jogador.pocoes).toBe(0)
+
+    // Cheia: não desperdiça.
+    estado.jogador.pocoes = 1
+    expect(usarPocao(estado)).toBe(false)
+    expect(estado.jogador.pocoes).toBe(1)
   })
 })
 

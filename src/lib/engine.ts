@@ -10,11 +10,20 @@ import { Aleatorio } from './rng'
 import {
   calcularDano,
   criarInimigo,
+  CURA_POCAO,
   curar,
+  deveDroparPocao,
   tipoAleatorio,
   xpNecessario,
   type Inimigo,
 } from './combat'
+import {
+  COOLDOWN_TIRO_ARQUEIRO,
+  DANO_PROJETIL_ARQUEIRO,
+  VELOCIDADE_PROJETIL_ARQUEIRO,
+  decidirArqueiro,
+  direcaoDoTiro,
+} from './archer'
 import { chavePonto, distanciaManhattan, proximoPasso } from './pathfinding'
 
 export interface Jogador extends Ponto {
@@ -30,6 +39,14 @@ export interface Jogador extends Ponto {
   escudos: number
 }
 
+/** Flecha em voo: avança em linha reta, VELOCIDADE_PROJETIL_ARQUEIRO tiles por turno. */
+export interface Projetil extends Ponto {
+  dx: number
+  dy: number
+  dano: number
+  origemId: number
+}
+
 export interface EstadoJogo {
   seed: number
   rng: Aleatorio
@@ -37,6 +54,7 @@ export interface EstadoJogo {
   itens: Item[]
   jogador: Jogador
   inimigos: Inimigo[]
+  projeteis: Projetil[]
   turno: number
   /** Tiles já vistos (fog of war): "x,y" */
   explorados: Set<string>
@@ -132,6 +150,7 @@ function montarAndar(estado: EstadoJogo, piso: number): void {
   estado.jogador.x = estado.masmorra.inicio.x
   estado.jogador.y = estado.masmorra.inicio.y
   estado.explorados = new Set<string>()
+  estado.projeteis = []
   atualizarVisao(estado)
   estado.inimigos = gerarInimigosDoAndar(estado)
 }
@@ -159,6 +178,7 @@ export function novoJogo(seed: number): EstadoJogo {
       escudos: 0,
     },
     inimigos: [],
+    projeteis: [],
     turno: 0,
     explorados: new Set<string>(),
     mensagens: [],
@@ -218,6 +238,22 @@ function coletarItem(estado: EstadoJogo, item: Item): void {
   estado.itens = estado.itens.filter((i) => i !== item)
 }
 
+/** Tile da poção derrubada: o do inimigo ou um vizinho livre, nesta ordem. */
+function tileParaDropPocao(estado: EstadoJogo, alvo: Inimigo): Ponto | null {
+  const candidatos: Ponto[] = [
+    { x: alvo.x, y: alvo.y },
+    ...DIRECOES.map((d) => ({ x: alvo.x + d.x, y: alvo.y + d.y })),
+  ]
+  for (const candidato of candidatos) {
+    if (!ehChao(estado.masmorra, candidato.x, candidato.y)) continue
+    if (candidato.x === estado.jogador.x && candidato.y === estado.jogador.y) continue
+    if (inimigoNaPosicao(estado, candidato.x, candidato.y)) continue
+    if (itemNaPosicao(estado, candidato.x, candidato.y)) continue
+    return candidato
+  }
+  return null
+}
+
 function atacarInimigo(estado: EstadoJogo, alvo: Inimigo): void {
   const { dano, critico } = calcularDano(estado.jogador.ataque, alvo.defesa, estado.rng)
   alvo.hp -= dano
@@ -234,9 +270,12 @@ function atacarInimigo(estado: EstadoJogo, alvo: Inimigo): void {
   ganharXp(estado, alvo.xp)
   estado.inimigos = estado.inimigos.filter((i) => i !== alvo)
 
-  if (estado.rng.chance(0.22)) {
-    estado.jogador.pocoes += 1
-    registrar(estado, '🧪 O inimigo derrubou uma poção!')
+  if (deveDroparPocao(estado.rng)) {
+    const destino = tileParaDropPocao(estado, alvo)
+    if (destino) {
+      estado.itens.push({ ...destino, tipo: 'pocao', valor: 0 })
+      registrar(estado, '🧪 O inimigo derrubou uma poção no chão!')
+    }
   }
   if (alvo.tipo === 'chefao') {
     estado.venceu = true
@@ -244,14 +283,146 @@ function atacarInimigo(estado: EstadoJogo, alvo: Inimigo): void {
   }
 }
 
-/** Turno dos inimigos: atacam se adjacentes, perseguem por BFS se perto, andam à toa se longe. */
+/** Linha reta arqueiro→jogador sem parede ou outro inimigo no caminho. */
+function linhaDeTiroLivre(estado: EstadoJogo, arqueiro: Inimigo): boolean {
+  const direcao = direcaoDoTiro(arqueiro, estado.jogador)
+  if (!direcao) return false
+  let x = arqueiro.x + direcao.x
+  let y = arqueiro.y + direcao.y
+  while (!(x === estado.jogador.x && y === estado.jogador.y)) {
+    if (!ehChao(estado.masmorra, x, y)) return false
+    if (inimigoNaPosicao(estado, x, y)) return false
+    x += direcao.x
+    y += direcao.y
+  }
+  return true
+}
+
+/** Vizinho livre que mais afasta o arqueiro do jogador (só vale se afastar). */
+function passoParaLonge(estado: EstadoJogo, arqueiro: Inimigo): Ponto | null {
+  const jogador = estado.jogador
+  let melhor: Ponto | null = null
+  let melhorDistancia = distanciaManhattan(arqueiro, jogador)
+  for (const direcao of DIRECOES) {
+    const candidato = { x: arqueiro.x + direcao.x, y: arqueiro.y + direcao.y }
+    if (!ehChao(estado.masmorra, candidato.x, candidato.y)) continue
+    if (candidato.x === jogador.x && candidato.y === jogador.y) continue
+    if (inimigoNaPosicao(estado, candidato.x, candidato.y)) continue
+    const distancia = distanciaManhattan(candidato, jogador)
+    if (distancia > melhorDistancia) {
+      melhor = candidato
+      melhorDistancia = distancia
+    }
+  }
+  return melhor
+}
+
+/** Executa a decisão pura do arqueiro: atirar (cria projétil), recuar, aproximar ou manter. */
+function turnoArqueiro(estado: EstadoJogo, arqueiro: Inimigo): void {
+  const jogador = estado.jogador
+  arqueiro.recargaTiro = Math.max(0, arqueiro.recargaTiro - 1)
+  const decisao = decidirArqueiro(arqueiro, jogador, arqueiro.recargaTiro, linhaDeTiroLivre(estado, arqueiro))
+
+  switch (decisao.acao) {
+    case 'atirar': {
+      if (!decisao.direcaoTiro) return
+      estado.projeteis.push({
+        x: arqueiro.x,
+        y: arqueiro.y,
+        dx: decisao.direcaoTiro.x,
+        dy: decisao.direcaoTiro.y,
+        dano: DANO_PROJETIL_ARQUEIRO,
+        origemId: arqueiro.id,
+      })
+      arqueiro.recargaTiro = COOLDOWN_TIRO_ARQUEIRO
+      registrar(estado, `🏹 ${arqueiro.nome} atirou uma flecha!`)
+      return
+    }
+    case 'recuar': {
+      const passo = passoParaLonge(estado, arqueiro)
+      if (passo) {
+        arqueiro.x = passo.x
+        arqueiro.y = passo.y
+      }
+      return
+    }
+    case 'aproximar': {
+      const ocupados = new Set(estado.inimigos.filter((i) => i !== arqueiro).map(chavePonto))
+      const passo = proximoPasso(arqueiro, jogador, (x, y) =>
+        ehChao(estado.masmorra, x, y) && !ocupados.has(`${x},${y}`),
+      )
+      if (
+        passo &&
+        !(passo.x === jogador.x && passo.y === jogador.y) &&
+        !inimigoNaPosicao(estado, passo.x, passo.y)
+      ) {
+        arqueiro.x = passo.x
+        arqueiro.y = passo.y
+      }
+      return
+    }
+    case 'manter':
+      return
+  }
+}
+
+/** Avança as flechas em voo; ao alcançar o jogador, aplica dano e remove o projétil. */
+function moverProjeteis(estado: EstadoJogo): void {
+  const jogador = estado.jogador
+  const restantes: Projetil[] = []
+  for (const projetil of estado.projeteis) {
+    let ativo = true
+    for (let passo = 0; passo < VELOCIDADE_PROJETIL_ARQUEIRO && ativo; passo += 1) {
+      const nx = projetil.x + projetil.dx
+      const ny = projetil.y + projetil.dy
+      if (!ehChao(estado.masmorra, nx, ny)) {
+        ativo = false
+        break
+      }
+      projetil.x = nx
+      projetil.y = ny
+      if (nx === jogador.x && ny === jogador.y) {
+        const { dano, critico } = calcularDano(projetil.dano, jogador.defesa, estado.rng)
+        jogador.hp -= dano
+        registrar(
+          estado,
+          critico
+            ? `💥 Flecha CRÍTICA do arqueiro! -${dano} HP`
+            : `🏹 Flecha do arqueiro acertou você (-${dano} HP)`,
+        )
+        ativo = false
+        if (jogador.hp <= 0) {
+          jogador.hp = 0
+          estado.morreu = true
+          registrar(estado, '💀 Você caiu na masmorra...')
+          estado.projeteis = restantes
+          return
+        }
+      }
+    }
+    if (ativo) restantes.push(projetil)
+  }
+  estado.projeteis = restantes
+}
+
+/**
+ * Turno dos inimigos: flechas voam primeiro; arqueiros agem pela decisão pura;
+ * os demais atacam se adjacentes, perseguem por BFS se perto, andam à toa se longe.
+ */
 export function turnoInimigos(estado: EstadoJogo): void {
+  if (estado.morreu || estado.venceu) return
+  moverProjeteis(estado)
   if (estado.morreu || estado.venceu) return
   const jogador = estado.jogador
 
   for (const inimigo of estado.inimigos) {
     if (inimigo.hp <= 0) continue
     const distancia = distanciaManhattan(inimigo, jogador)
+
+    if (inimigo.tipo === 'arqueiro' && distancia <= inimigo.alcance) {
+      turnoArqueiro(estado, inimigo)
+      continue
+    }
 
     if (distancia <= 1) {
       const { dano, critico } = calcularDano(inimigo.ataque, jogador.defesa, estado.rng)
@@ -340,13 +511,13 @@ export function moverJogador(estado: EstadoJogo, dx: number, dy: number): boolea
   return true
 }
 
-/** Usa uma poção (cura 40% do HP máximo) e consome o turno. */
+/** Usa uma poção (cura CURA_POCAO de HP, até o máximo) e consome o turno. */
 export function usarPocao(estado: EstadoJogo): boolean {
   if (estado.morreu || estado.venceu) return false
   const jogador = estado.jogador
   if (jogador.pocoes <= 0 || jogador.hp >= jogador.hpMax) return false
   jogador.pocoes -= 1
-  const curado = curar(jogador, Math.floor(jogador.hpMax * 0.4))
+  const curado = curar(jogador, CURA_POCAO)
   registrar(estado, `🧪 Poção usada: +${curado} HP`)
   aposAcao(estado)
   return true
