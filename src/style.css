@@ -1,24 +1,29 @@
 :root {
   color-scheme: dark;
-  --fundo: #0b0e17;
-  --cartao: #141a2b;
-  --borda: #2a3350;
-  --texto: #e8ecf6;
-  --suave: #9aa7c4;
-  --dourado: #f5b942;
-  --hp: #e5484d;
-  --xp: #8b5cf6;
+  --fundo: #0c0c0c;
+  --cartao: #151515;
+  --borda: #262626;
+  --texto: #f4f2ec;
+  --suave: #9d9b95;
+  --dourado: #ffc61a;
+  --hp: #ff6b6b;
+  --xp: #ffc61a;
+  --titulo: "Syne", "Arial Black", sans-serif;
+  --corpo: "Space Grotesk", Arial, sans-serif;
+  --margem: clamp(1.25rem, 6vw, 7rem);
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: radial-gradient(1200px 600px at 50% -10%, #1a2340 0%, var(--fundo) 55%);
+  font-family: var(--corpo);
+  background: var(--fundo);
   color: var(--texto);
   min-height: 100vh;
 }
+
+h1, h2, h3 { font-family: var(--titulo); }
 
 #app { max-width: 1220px; margin: 0 auto; padding: 16px clamp(12px, 3vw, 28px) 24px; }
 
