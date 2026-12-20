@@ -171,7 +171,7 @@ describe('arqueiro (lógica pura)', () => {
     const goblin = criarInimigo('goblin', 1, { x: 0, y: 0 }, new Aleatorio(1), 3)
     expect(arqueiro.hpMax).toBeLessThan(slime.hpMax)
     expect(arqueiro.hpMax).toBeLessThan(goblin.hpMax)
-    expect(arqueiro.emoji).toBe('🏹')
+    expect(arqueiro.simbolo).toBe('A')
   })
 
   it('na engine: atira por cooldown, a flecha viaja e acerta; perto demais, ele recua', () => {

@@ -191,7 +191,7 @@ export function novoJogo(seed: number): EstadoJogo {
   estado.itens = [...estado.masmorra.itens]
   atualizarVisao(estado)
   estado.inimigos = gerarInimigosDoAndar(estado)
-  registrar(estado, `Andar ${estado.masmorra.piso}/${ANDAR_FINAL}: encontre a escada 🪜 e desça!`)
+  registrar(estado, `Andar ${estado.masmorra.piso}/${ANDAR_FINAL}: encontre a escada e desça!`)
   return estado
 }
 
@@ -205,7 +205,7 @@ function ganharXp(estado: EstadoJogo, quantidade: number): void {
     jogador.ataque += 2
     jogador.defesa += 1
     curar(jogador, Math.floor(jogador.hpMax * 0.5))
-    registrar(estado, `⭐ Nível ${jogador.nivel}! Ataque e defesa aumentaram.`)
+    registrar(estado, `Nível ${jogador.nivel}! Ataque e defesa aumentaram.`)
   }
 }
 
@@ -214,25 +214,25 @@ function coletarItem(estado: EstadoJogo, item: Item): void {
   switch (item.tipo) {
     case 'ouro':
       jogador.ouro += item.valor
-      registrar(estado, `🪙 +${item.valor} de ouro`)
+      registrar(estado, `+${item.valor} de ouro`)
       break
     case 'bau':
       jogador.ouro += item.valor
-      registrar(estado, `🎁 Baú aberto: +${item.valor} de ouro!`)
+      registrar(estado, `Baú aberto: +${item.valor} de ouro!`)
       break
     case 'pocao':
       jogador.pocoes += 1
-      registrar(estado, '🧪 Poção coletada (use com Q)')
+      registrar(estado, 'Poção coletada (use com Q)')
       break
     case 'espada':
       jogador.espadas += 1
       jogador.ataque += 3
-      registrar(estado, '🗡️ Espada! Ataque +3')
+      registrar(estado, 'Espada! Ataque +3')
       break
     case 'escudo':
       jogador.escudos += 1
       jogador.defesa += 2
-      registrar(estado, '🛡️ Escudo! Defesa +2')
+      registrar(estado, 'Escudo! Defesa +2')
       break
   }
   estado.itens = estado.itens.filter((i) => i !== item)
@@ -260,12 +260,12 @@ function atacarInimigo(estado: EstadoJogo, alvo: Inimigo): void {
   registrar(
     estado,
     critico
-      ? `💥 Crítico! ${alvo.nome} sofreu ${dano} de dano`
-      : `⚔️ Você acertou ${alvo.nome} (${dano} de dano)`,
+      ? `Crítico! ${alvo.nome} sofreu ${dano} de dano`
+      : `Você acertou ${alvo.nome} (${dano} de dano)`,
   )
   if (alvo.hp > 0) return
 
-  registrar(estado, `☠️ ${alvo.nome} derrotado! +${alvo.xp} XP, +${alvo.ouro} 🪙`)
+  registrar(estado, `${alvo.nome} derrotado! +${alvo.xp} XP, +${alvo.ouro} de ouro`)
   estado.jogador.ouro += alvo.ouro
   ganharXp(estado, alvo.xp)
   estado.inimigos = estado.inimigos.filter((i) => i !== alvo)
@@ -274,12 +274,12 @@ function atacarInimigo(estado: EstadoJogo, alvo: Inimigo): void {
     const destino = tileParaDropPocao(estado, alvo)
     if (destino) {
       estado.itens.push({ ...destino, tipo: 'pocao', valor: 0 })
-      registrar(estado, '🧪 O inimigo derrubou uma poção no chão!')
+      registrar(estado, 'O inimigo derrubou uma poção no chão!')
     }
   }
   if (alvo.tipo === 'chefao') {
     estado.venceu = true
-    registrar(estado, '🏆 O Rei Slime caiu! Você conquistou a Masmorra do M-1000!')
+    registrar(estado, 'O Rei Slime caiu! Você conquistou a Masmorra do M-1000!')
   }
 }
 
@@ -335,7 +335,7 @@ function turnoArqueiro(estado: EstadoJogo, arqueiro: Inimigo): void {
         origemId: arqueiro.id,
       })
       arqueiro.recargaTiro = COOLDOWN_TIRO_ARQUEIRO
-      registrar(estado, `🏹 ${arqueiro.nome} atirou uma flecha!`)
+      registrar(estado, `${arqueiro.nome} atirou uma flecha!`)
       return
     }
     case 'recuar': {
@@ -387,14 +387,14 @@ function moverProjeteis(estado: EstadoJogo): void {
         registrar(
           estado,
           critico
-            ? `💥 Flecha CRÍTICA do arqueiro! -${dano} HP`
-            : `🏹 Flecha do arqueiro acertou você (-${dano} HP)`,
+            ? `Flecha CRÍTICA do arqueiro! -${dano} HP`
+            : `Flecha do arqueiro acertou você (-${dano} HP)`,
         )
         ativo = false
         if (jogador.hp <= 0) {
           jogador.hp = 0
           estado.morreu = true
-          registrar(estado, '💀 Você caiu na masmorra...')
+          registrar(estado, 'Você caiu na masmorra...')
           estado.projeteis = restantes
           return
         }
@@ -430,13 +430,13 @@ export function turnoInimigos(estado: EstadoJogo): void {
       registrar(
         estado,
         critico
-          ? `💥 ${inimigo.nome} acertou um CRÍTICO! -${dano} HP`
+          ? `${inimigo.nome} acertou um CRÍTICO! -${dano} HP`
           : `${inimigo.nome} atacou você (-${dano} HP)`,
       )
       if (jogador.hp <= 0) {
         jogador.hp = 0
         estado.morreu = true
-        registrar(estado, '💀 Você caiu na masmorra...')
+        registrar(estado, 'Você caiu na masmorra...')
         return
       }
       continue
@@ -505,7 +505,7 @@ export function moverJogador(estado: EstadoJogo, dx: number, dy: number): boolea
   const item = itemNaPosicao(estado, nx, ny)
   if (item) coletarItem(estado, item)
   if (estaNaEscada(estado) && estado.masmorra.piso < ANDAR_FINAL) {
-    registrar(estado, '🪜 Escada! Pressione Enter ou Descer para o próximo andar.')
+    registrar(estado, 'Escada! Pressione Enter ou Descer para o próximo andar.')
   }
   aposAcao(estado)
   return true
@@ -518,7 +518,7 @@ export function usarPocao(estado: EstadoJogo): boolean {
   if (jogador.pocoes <= 0 || jogador.hp >= jogador.hpMax) return false
   jogador.pocoes -= 1
   const curado = curar(jogador, CURA_POCAO)
-  registrar(estado, `🧪 Poção usada: +${curado} HP`)
+  registrar(estado, `Poção usada: +${curado} HP`)
   aposAcao(estado)
   return true
 }
@@ -530,6 +530,6 @@ export function descerAndar(estado: EstadoJogo): boolean {
   const proximo = estado.masmorra.piso + 1
   montarAndar(estado, proximo)
   curar(estado.jogador, 5)
-  registrar(estado, `⬇️ Andar ${proximo}/${ANDAR_FINAL} — cuidado redobrado!`)
+  registrar(estado, `Andar ${proximo}/${ANDAR_FINAL} — cuidado redobrado!`)
   return true
 }

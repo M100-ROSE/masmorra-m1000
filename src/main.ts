@@ -24,12 +24,12 @@ const TEMAS = [
   { chao: '#3a2323', chaoAlt: '#311d1d', parede: '#211212', paredeAlt: '#1a0e0e' },
 ]
 
-const EMOJI_ITEM: Record<Item['tipo'], string> = {
-  pocao: '🧪',
-  ouro: '🪙',
-  bau: '🎁',
-  espada: '🗡️',
-  escudo: '🛡️',
+const SIMBOLO_ITEM: Record<Item['tipo'], { simbolo: string; cor: string }> = {
+  pocao: { simbolo: '+', cor: '#4ade80' },
+  ouro: { simbolo: 'O', cor: '#ffc61a' },
+  bau: { simbolo: 'B', cor: '#f59e0b' },
+  espada: { simbolo: '†', cor: '#f4f2ec' },
+  escudo: { simbolo: 'D', cor: '#93c5fd' },
 }
 
 interface Particula {
@@ -128,8 +128,8 @@ function salvarRecordeAtual(): void {
 }
 
 function textoRecorde(): string {
-  if (recorde.partidas === 0) return 'Nenhuma partida registrada ainda — seja o primeiro herói! 🏆'
-  return `🏆 Recorde — partidas: ${recorde.partidas} · vitórias: ${recorde.vitorias} · maior andar: ${recorde.maiorAndar} · mais ouro: ${recorde.maiorOuro} · maior nível: ${recorde.maiorNivel}`
+  if (recorde.partidas === 0) return 'Nenhuma partida registrada ainda — seja o primeiro herói!'
+  return `Recorde — partidas: ${recorde.partidas} · vitórias: ${recorde.vitorias} · maior andar: ${recorde.maiorAndar} · mais ouro: ${recorde.maiorOuro} · maior nível: ${recorde.maiorNivel}`
 }
 
 function atualizarTextoRecorde(): void {
@@ -161,7 +161,7 @@ function tocar(notas: number[], duracao = 0.12, intervalo = 0.09): void {
 }
 
 function falarSom(): void {
-  hud.btnSom.textContent = somLigado ? '🔊 Som' : '🔇 Som'
+  hud.btnSom.textContent = somLigado ? 'Som ligado' : 'Som desligado'
 }
 
 // ------------------------------------------------------------------ efeitos
@@ -211,13 +211,13 @@ function efeitosApos(antes: Instantaneo | null): void {
     }
   }
   if (estado.venceu) {
-    explodir(jogador.x, jogador.y, '#ffd700', 40, '🏆')
+    explodir(jogador.x, jogador.y, '#ffd700', 40, 'VITÓRIA')
     tocar([523, 659, 784, 1046], 0.16, 0.12)
   } else if (estado.morreu) {
-    explodir(jogador.x, jogador.y, '#e5484d', 24, '💀')
+    explodir(jogador.x, jogador.y, '#e5484d', 24, 'FIM')
     tocar([220, 165, 110, 73], 0.22, 0.14)
   } else if (jogador.nivel > antes.nivel) {
-    explodir(jogador.x, jogador.y, '#8b5cf6', 22, '⭐ NÍVEL!')
+    explodir(jogador.x, jogador.y, '#8b5cf6', 22, 'NÍVEL!')
     tocar([440, 554, 659, 880], 0.14, 0.09)
   } else if (jogador.hp < antes.hp) {
     explodir(jogador.x, jogador.y, '#e5484d', 10)
@@ -245,10 +245,13 @@ function cameraAtual(atual: EstadoJogo): { x: number; y: number } {
   }
 }
 
-function desenharEmoji(texto: string, px: number, py: number, tamanho = 22): void {
-  ctx.font = `${tamanho}px serif`
+function desenharSimbolo(texto: string, px: number, py: number, cor: string, tamanho = 22): void {
+  ctx.font = `800 ${tamanho}px Syne, system-ui, sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
+  ctx.fillText(texto, px + 1, py + 2)
+  ctx.fillStyle = cor
   ctx.fillText(texto, px, py + 1)
 }
 
@@ -302,7 +305,7 @@ function desenhar(dt: number): void {
 
   if (atual.explorados.has(`${atual.masmorra.escada.x},${atual.masmorra.escada.y}`)) {
     const p = paraTela(atual.masmorra.escada.x, atual.masmorra.escada.y)
-    desenharEmoji('🪜', p.x, p.y, 24)
+    desenharSimbolo('↓', p.x, p.y, '#93c5fd', 24)
   }
 
   for (const item of atual.itens) {
@@ -311,7 +314,8 @@ function desenhar(dt: number): void {
     if (!visivel) continue
     const p = paraTela(item.x, item.y)
     const balanco = Math.sin(performance.now() / 300 + item.x) * 2
-    desenharEmoji(EMOJI_ITEM[item.tipo], p.x, p.y + balanco, item.tipo === 'bau' ? 24 : 20)
+    const info = SIMBOLO_ITEM[item.tipo]
+    desenharSimbolo(info.simbolo, p.x, p.y + balanco, info.cor, item.tipo === 'bau' ? 24 : 20)
   }
 
   for (const inimigo of atual.inimigos) {
@@ -323,7 +327,7 @@ function desenhar(dt: number): void {
     ctx.beginPath()
     ctx.ellipse(p.x, p.y + 11, 11, 4, 0, 0, Math.PI * 2)
     ctx.fill()
-    desenharEmoji(inimigo.emoji, p.x, p.y, inimigo.tipo === 'chefao' ? 34 : 24)
+    desenharSimbolo(inimigo.simbolo, p.x, p.y, inimigo.cor, inimigo.tipo === 'chefao' ? 30 : 22)
     if (inimigo.hp < inimigo.hpMax) {
       const largura = 26
       ctx.fillStyle = '#111827'
@@ -341,11 +345,19 @@ function desenhar(dt: number): void {
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.rotate(Math.atan2(projetil.dy, projetil.dx))
-    ctx.fillStyle = 'rgba(251,146,60,0.85)'
-    ctx.font = 'bold 16px system-ui, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('➤', 0, 0)
+    ctx.strokeStyle = 'rgba(251,146,60,0.9)'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(-7, 0)
+    ctx.lineTo(5, 0)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(251,146,60,0.9)'
+    ctx.beginPath()
+    ctx.moveTo(9, 0)
+    ctx.lineTo(2, -4)
+    ctx.lineTo(2, 4)
+    ctx.closePath()
+    ctx.fill()
     ctx.restore()
   }
 
@@ -354,7 +366,7 @@ function desenhar(dt: number): void {
   ctx.beginPath()
   ctx.arc(pj.x, pj.y, 20 + Math.sin(performance.now() / 250) * 2, 0, Math.PI * 2)
   ctx.fill()
-  desenharEmoji(atual.morreu ? '💀' : '🤖', pj.x, pj.y, 26)
+  desenharSimbolo(atual.morreu ? 'X' : '@', pj.x, pj.y, atual.morreu ? '#e5484d' : '#ffc61a', 26)
 
   for (let i = particulas.length - 1; i >= 0; i -= 1) {
     const p = particulas[i]!
@@ -446,7 +458,7 @@ function atualizarHUD(): void {
   hud.turno.textContent = String(atual.turno)
   hud.inimigos.textContent = String(atual.inimigos.length)
   hud.pocoes.textContent = String(jogador.pocoes)
-  hud.dpadPocao.textContent = jogador.pocoes > 0 ? `🧪×${jogador.pocoes}` : '🧪'
+  hud.dpadPocao.textContent = jogador.pocoes > 0 ? `+×${jogador.pocoes}` : '+'
   hud.dpadPocao.disabled =
     !jogando || pausado || atual.morreu || atual.venceu || jogador.pocoes <= 0 || jogador.hp >= jogador.hpMax
 
@@ -472,7 +484,7 @@ function verificarFim(): void {
   salvarRecordeAtual()
   localStorage.setItem(CHAVE_RECORDE, JSON.stringify(recorde))
   const jogador = estado.jogador
-  hud.fimTitulo.textContent = estado.venceu ? '🏆 Vitória!' : '💀 Você caiu...'
+  hud.fimTitulo.textContent = estado.venceu ? 'Vitória!' : 'Você caiu...'
   hud.fimResumo.textContent = estado.venceu
     ? `O Rei Slime foi derrotado! Andar ${estado.masmorra.piso}, nível ${jogador.nivel}, ${jogador.ouro} de ouro em ${estado.turno} turnos (seed ${estado.seed}).`
     : `A masmorra venceu desta vez... Andar ${estado.masmorra.piso}, nível ${jogador.nivel}, ${jogador.ouro} de ouro em ${estado.turno} turnos (seed ${estado.seed}).`
@@ -493,8 +505,8 @@ function novaPartida(seed: number): void {
   telaInicial.classList.add('escondido')
   telaFim.classList.add('escondido')
   telaPausa.classList.add('escondido')
-  hud.btnPausa.textContent = '⏸ Pausar'
-  explodir(estado.jogador.x, estado.jogador.y, '#f5b942', 16, '🏰')
+  hud.btnPausa.textContent = 'Pausar'
+  explodir(estado.jogador.x, estado.jogador.y, '#f5b942', 16)
   tocar([392, 523], 0.12, 0.1)
   atualizarHUD()
 }
@@ -529,7 +541,7 @@ function tentarDescer(): void {
   const antes = fotografar()
   if (!descerAndar(estado)) return
   efeitosApos(antes)
-  explodir(estado.jogador.x, estado.jogador.y, '#93c5fd', 18, '⬇️')
+  explodir(estado.jogador.x, estado.jogador.y, '#93c5fd', 18, `ANDAR ${estado.masmorra.piso}`)
   atualizarHUD()
 }
 
@@ -537,7 +549,7 @@ function alternarPausa(): void {
   if (!jogando || fimRegistrado) return
   pausado = !pausado
   telaPausa.classList.toggle('escondido', !pausado)
-  hud.btnPausa.textContent = pausado ? '▶ Continuar' : '⏸ Pausar'
+  hud.btnPausa.textContent = pausado ? 'Continuar' : 'Pausar'
   atualizarHUD()
 }
 

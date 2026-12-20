@@ -11,7 +11,8 @@ export interface Inimigo extends Ponto {
   id: number
   tipo: TipoInimigo
   nome: string
-  emoji: string
+  simbolo: string
+  cor: string
   hp: number
   hpMax: number
   ataque: number
@@ -31,7 +32,8 @@ export interface ResultadoDano {
 
 interface BaseInimigo {
   nome: string
-  emoji: string
+  simbolo: string
+  cor: string
   hp: number
   ataque: number
   defesa: number
@@ -40,13 +42,13 @@ interface BaseInimigo {
 }
 
 const BASES: Record<TipoInimigo, BaseInimigo> = {
-  slime: { nome: 'Slime', emoji: '🟢', hp: 9, ataque: 3, defesa: 0, xp: 12, alcance: 6 },
-  goblin: { nome: 'Goblin', emoji: '👺', hp: 14, ataque: 4, defesa: 1, xp: 18, alcance: 8 },
-  esqueleto: { nome: 'Esqueleto', emoji: '💀', hp: 18, ataque: 5, defesa: 1, xp: 24, alcance: 8 },
-  orc: { nome: 'Orc', emoji: '👹', hp: 26, ataque: 7, defesa: 2, xp: 34, alcance: 9 },
+  slime: { nome: 'Slime', simbolo: 'S', cor: '#7bd88f', hp: 9, ataque: 3, defesa: 0, xp: 12, alcance: 6 },
+  goblin: { nome: 'Goblin', simbolo: 'G', cor: '#ff8a5b', hp: 14, ataque: 4, defesa: 1, xp: 18, alcance: 8 },
+  esqueleto: { nome: 'Esqueleto', simbolo: 'E', cor: '#e5e7eb', hp: 18, ataque: 5, defesa: 1, xp: 24, alcance: 8 },
+  orc: { nome: 'Orc', simbolo: 'O', cor: '#ff6b6b', hp: 26, ataque: 7, defesa: 2, xp: 34, alcance: 9 },
   // Frágil (menos HP que qualquer corpo-a-corpo): o perigo é a flecha a distância.
-  arqueiro: { nome: 'Arqueiro', emoji: '🏹', hp: 8, ataque: 6, defesa: 0, xp: 28, alcance: 8 },
-  chefao: { nome: 'Rei Slime 👑', emoji: '👑', hp: 95, ataque: 10, defesa: 3, xp: 200, alcance: 12 },
+  arqueiro: { nome: 'Arqueiro', simbolo: 'A', cor: '#ffc61a', hp: 8, ataque: 6, defesa: 0, xp: 28, alcance: 8 },
+  chefao: { nome: 'Rei Slime', simbolo: 'R', cor: '#facc15', hp: 95, ataque: 10, defesa: 3, xp: 200, alcance: 12 },
 }
 
 export const TIPOS_COMUNS: readonly TipoInimigo[] = ['slime', 'goblin', 'esqueleto', 'orc', 'arqueiro']
@@ -87,7 +89,8 @@ export function criarInimigo(
     id,
     tipo,
     nome: base.nome,
-    emoji: base.emoji,
+    simbolo: base.simbolo,
+    cor: base.cor,
     hp: hpMax,
     hpMax,
     ataque,

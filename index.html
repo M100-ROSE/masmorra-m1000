@@ -16,11 +16,11 @@
   <body>
     <div id="app">
       <header class="topo">
-        <h1>🏰 Masmorra do M-1000</h1>
+        <h1>Masmorra do M-1000</h1>
         <div class="topo-acoes">
-          <button id="btn-som" type="button" aria-label="Ligar ou desligar o som">🔊 Som</button>
-          <button id="btn-pausa" type="button" aria-label="Pausar ou continuar (P)">⏸ Pausar</button>
-          <button id="btn-nova" type="button">🔄 Nova partida</button>
+          <button id="btn-som" type="button" aria-label="Ligar ou desligar o som">Som ligado</button>
+          <button id="btn-pausa" type="button" aria-label="Pausar ou continuar (P)">Pausar</button>
+          <button id="btn-nova" type="button">Nova partida</button>
         </div>
       </header>
 
@@ -29,81 +29,81 @@
           <canvas id="jogo" width="800" height="544" aria-label="Área de jogo da masmorra"></canvas>
 
           <div id="tela-inicial" class="overlay">
-            <h2>🏰 Bem-vindo à Masmorra</h2>
+            <h2>Bem-vindo à Masmorra</h2>
             <p>
-              Desça os <strong>5 andares</strong>, derrote o <strong>Rei Slime 👑</strong> e
+              Desça os <strong>5 andares</strong>, derrote o <strong>Rei Slime</strong> e
               conquiste o tesouro do M-1000. Cuidado: cada passo é um turno — os inimigos
               também se movem!
             </p>
             <ul class="como-jogar">
-              <li>🎮 <strong>Setas / WASD</strong> — mover e atacar</li>
-              <li>🧪 <strong>Q</strong> — usar poção (cura 40 HP) · ⬇️ <strong>Enter</strong> — descer (sobre a escada)</li>
-              <li>🏹 Cuidado com arqueiros a partir do 2º andar: eles fogem e atiram flechas — desvie!</li>
-              <li>⏸ <strong>P</strong> — pausar · Encontre 🗡️ espadas, 🛡️ escudos e 🎁 baús</li>
+              <li><strong>Setas / WASD</strong> — mover e atacar</li>
+              <li><strong>Q</strong> — usar poção (cura 40 HP) · <strong>Enter</strong> — descer (sobre a escada)</li>
+              <li>Cuidado com arqueiros a partir do 2º andar: eles fogem e atiram flechas — desvie!</li>
+              <li><strong>P</strong> — pausar · Encontre espadas, escudos e baús</li>
             </ul>
             <label class="seed-linha">
               Seed (opcional)
               <input id="seed" type="text" inputmode="numeric" placeholder="ex.: 2026" />
             </label>
-            <button id="btn-comecar" class="primario" type="button">▶ Entrar na masmorra</button>
+            <button id="btn-comecar" class="primario" type="button">Entrar na masmorra</button>
             <p id="recorde-inicial" class="recorde"></p>
           </div>
 
           <div id="tela-fim" class="overlay escondido" role="dialog" aria-label="Fim de partida">
-            <h2 id="fim-titulo">🏆 Vitória!</h2>
+            <h2 id="fim-titulo">Vitória!</h2>
             <p id="fim-resumo"></p>
-            <button id="btn-de-novo" class="primario" type="button">▶ Jogar de novo</button>
+            <button id="btn-de-novo" class="primario" type="button">Jogar de novo</button>
           </div>
 
           <div id="tela-pausa" class="overlay escondido" role="dialog" aria-label="Jogo pausado">
-            <h2>⏸ Pausado</h2>
-            <p>Respire, planeje… eles não se mexem sem você. 😄</p>
-            <button id="btn-continuar" class="primario" type="button">▶ Continuar</button>
+            <h2>Pausado</h2>
+            <p>Respire, planeje… eles não se mexem sem você.</p>
+            <button id="btn-continuar" class="primario" type="button">Continuar</button>
           </div>
         </section>
 
         <aside class="painel">
           <section class="cartao heroi">
-            <h3>🤖 Herói M-1000</h3>
+            <h3>Herói M-1000</h3>
             <div class="barra-rotulo"><span>HP</span><strong id="hp-texto">30/30</strong></div>
             <div class="barra"><div id="hp-barra" class="preenchimento hp"></div></div>
             <div class="barra-rotulo"><span>XP</span><strong id="xp-texto">Nível 1</strong></div>
             <div class="barra"><div id="xp-barra" class="preenchimento xp"></div></div>
             <dl class="atributos">
-              <div><dt>⚔️ Ataque</dt><dd id="stat-ataque">6</dd></div>
-              <div><dt>🛡️ Defesa</dt><dd id="stat-defesa">1</dd></div>
-              <div><dt>🪙 Ouro</dt><dd id="stat-ouro">0</dd></div>
-              <div><dt>🏰 Andar</dt><dd id="stat-andar">1/5</dd></div>
-              <div><dt>🔄 Turno</dt><dd id="stat-turno">0</dd></div>
-              <div><dt>👾 Inimigos</dt><dd id="stat-inimigos">0</dd></div>
+              <div><dt>Ataque</dt><dd id="stat-ataque">6</dd></div>
+              <div><dt>Defesa</dt><dd id="stat-defesa">1</dd></div>
+              <div><dt>Ouro</dt><dd id="stat-ouro">0</dd></div>
+              <div><dt>Andar</dt><dd id="stat-andar">1/5</dd></div>
+              <div><dt>Turno</dt><dd id="stat-turno">0</dd></div>
+              <div><dt>Inimigos</dt><dd id="stat-inimigos">0</dd></div>
             </dl>
             <div class="acoes-heroi">
-              <button id="btn-pocao" type="button" aria-label="Usar poção de cura (tecla Q)" title="Usar poção — cura 40 HP (tecla Q)">🧪 Poção (<span id="pocoes">1</span>)</button>
-              <button id="btn-descer" type="button" disabled>⬇️ Descer</button>
+              <button id="btn-pocao" type="button" aria-label="Usar poção de cura (tecla Q)" title="Usar poção — cura 40 HP (tecla Q)">Poção (<span id="pocoes">1</span>)</button>
+              <button id="btn-descer" type="button" disabled>Descer</button>
             </div>
           </section>
 
           <section class="cartao">
-            <h3>🗺️ Minimapa</h3>
+            <h3>Minimapa</h3>
             <canvas id="minimapa" width="184" height="128" aria-label="Minimapa dos tiles explorados"></canvas>
             <p id="recorde-painel" class="recorde"></p>
           </section>
 
           <section class="cartao log-cartao">
-            <h3>📜 Registro</h3>
+            <h3>Registro</h3>
             <ol id="log" aria-live="polite"></ol>
           </section>
         </aside>
       </main>
 
       <nav class="dpad" aria-label="Controles de movimento para toque">
-        <button type="button" data-dir="up" aria-label="Mover para cima">⬆️</button>
+        <button type="button" data-dir="up" aria-label="Mover para cima">↑</button>
         <div class="dpad-meio">
-          <button type="button" data-dir="left" aria-label="Mover para a esquerda">⬅️</button>
-          <button type="button" data-dir="down" aria-label="Mover para baixo">⬇️</button>
-          <button type="button" data-dir="right" aria-label="Mover para a direita">➡️</button>
+          <button type="button" data-dir="left" aria-label="Mover para a esquerda">←</button>
+          <button type="button" data-dir="down" aria-label="Mover para baixo">↓</button>
+          <button type="button" data-dir="right" aria-label="Mover para a direita">→</button>
         </div>
-        <button id="dpad-pocao" type="button" aria-label="Usar poção">🧪</button>
+        <button id="dpad-pocao" type="button" aria-label="Usar poção">+</button>
       </nav>
 
       <footer>
